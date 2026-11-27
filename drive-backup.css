@@ -13,3 +13,5 @@
 .dv-note{margin-top:8px}
 #driveCard .lk-actions{margin-top:10px}
 #driveCard input[type=url],#driveCard input[type=password]{width:100%;box-sizing:border-box}
+
+.dv-st.bad{background:#FDECEA;border-color:#E3A29B;color:#7A1F17}

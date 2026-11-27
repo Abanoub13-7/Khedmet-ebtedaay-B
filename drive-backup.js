@@ -6,10 +6,12 @@
  * - لو المتصفح منع قراءة الرد، الحالة بتبقى "اتبعتت ومش متأكد" ومبنقولش "وصلت". */
 (function (root) {
   'use strict';
-  const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbysUEhEFoed09GD5TWktZMsMmDPobR0CzLq-ASDf9Bq1eVLR9CcqlPp-Ub_dVnHE96F/exec', KEY = 'ktb-drive-v1', DAY = 86400000, CHUNK = 900000, STALE_DAYS = 7, $ = id => document.getElementById(id);
+  const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbyOcnnUQPcs9QluWK2tI7TAN1HMoKMARg-Ii5cZK80cWofTZBCsY4t3XBtSygxXryYd/exec', KEY = 'ktb-drive-v1', DAY = 86400000, CHUNK = 900000, STALE_DAYS = 7, $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const toast = m => { try { root.toast && root.toast(m); } catch (_) { } };
-  function cfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { } return c; }
+  /* روابط قديمة كانت متحطة جاهزة قبل كده: لو محفوظة على الموبايل نبدلها بالرابط الحالي (والكلمة السرية تفضل زي ما هي) */
+  const OLD_PRESETS = ['https://script.google.com/macros/s/AKfycbysUEhEFoed09GD5TWktZMsMmDPobR0CzLq-ASDf9Bq1eVLR9CcqlPp-Ub_dVnHE96F/exec'];
+  function cfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { } if (c.url && OLD_PRESETS.indexOf(c.url) >= 0) { c.url = DEFAULT_URL; c.lastErr = ''; try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (_) { } } return c; }
   function put(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (_) { } }
   const okUrl = u => /^https:\/\/script\.google(usercontent)?\.com\//.test(String(u || '').trim());
   const configured = () => { const c = cfg(); return !!(c.url && c.secret); };
@@ -20,12 +22,27 @@
   const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' ميجا' : Math.max(1, Math.round(n / 1024)) + ' كيلو';
   const fmtWhen = t => t ? new Date(t).toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : '';
 
+  /* سبب الفشل بالعربي (من رد السكربت أو من الاستثناء) */
+  function whyAr(e) {
+    const s = String(e || '');
+    if (!s) return '';
+    if (s === 'offline') return 'مفيش نت';
+    if (s === 'secret') return 'الكلمة السرية مش مطابقة للي في سطر SECRET في السكربت. اكتبها تاني في التطبيق أو صحّح السكربت وانشره نسخة جديدة.';
+    if (s === 'unreadable') return 'السكربت مردش رد مقروء. غالبا النشر مش على "أي شخص (Anyone)" أو الرابط مش بتاع النشر (لازم ينتهي بـ /exec)، أو محتاج نسخة نشر جديدة بعد آخر تعديل.';
+    if (s === 'action') return 'السكربت مش فاهم الطلب. غالبا الكود اللي منشور قديم: الصق الكود الجديد وانشره نسخة جديدة.';
+    if (s === 'mismatch') return 'الملف وصل بس الحجم أو البصمة مش مطابقين. هحاول تاني.';
+    if (s === 'missing-part') return 'جزء من النسخة ما وصلش. هحاول تاني.';
+    if (/folder|getFolderById|No item with the given ID|Unexpected error while getting/i.test(s)) return 'رقم الفولدر FOLDER_ID في السكربت غلط أو ناقص أو الحساب ملوش صلاحية عليه. الصق رقم الفولدر الصح (الجزء الأخير من رابطه) وانشر نسخة جديدة.';
+    if (/authoriz|permission|DriveApp|access/i.test(s)) return 'السكربت محتاج صلاحية الدرايف. افتحه، شغّل الدالة setup مرة ووافق على الصلاحيات، وبعدها انشر نسخة جديدة.';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(s)) return 'الاتصال بالسكربت فشل. تأكد من الرابط ومن النت.';
+    return 'السكربت رجّع خطأ: ' + s.slice(0, 120);
+  }
   /* بيبعت طلب للسكربت. يرجّع {readable:true, json} أو {readable:false} لو الرد مش مقروء (CORS)، أو يرمي لو مفيش نت */
   async function post(url, body) {
     let res;
     try { res = await root.fetch(url, { method: 'POST', body: JSON.stringify(body), redirect: 'follow' }); }
     catch (e) { if (navigator.onLine === false) throw new Error('offline'); return { readable: false }; }
-    try { const t = await res.text(); const j = JSON.parse(t); return { readable: true, json: j }; } catch (_) { return { readable: res.ok ? false : false, httpOk: res.ok }; }
+    try { const t = await res.text(); const j = JSON.parse(t); return { readable: true, json: j }; } catch (_) { return { readable: false, httpOk: res.ok, status: res.status }; }
   }
 
   let busy = false;
@@ -62,6 +79,7 @@
   function say(r, reason) {
     if (r.status === 'verified') toast('اترفعت نسخة على الدرايف ووصلت كاملة' + (r.photos ? ' (مع ' + r.photos + ' صورة)' : ''));
     else if (r.status === 'unconfirmed') toast('النسخة اتبعتت بس مقدرتش أتأكد إنها وصلت. شوف الدرايف.');
+    else if (r.status === 'failed' && r.error && r.error !== 'offline') toast('الرفع ما تمش: ' + whyAr(r.error));
     else if (r.status === 'failed') toast(r.queued ? 'مفيش نت. النسخة هتترفع لما النت يرجع.' : 'رفع النسخة فشل. هحاول تاني بعدين.');
   }
   async function auto(reason) {
@@ -102,7 +120,7 @@
     else if (L && L.verified) st = '<div class="dv-st ok"><b>وصلت كاملة</b> ' + esc(fmtWhen(L.at)) + ' · ' + esc(fmtSize(L.size)) + (L.photos ? ' · ' + L.photos + ' صورة' : '') + '</div>';
     else if (c.lastUnconfirmed) st = '<div class="dv-st warn">آخر رفع اتبعت بس مقدرتش أتأكد إنه وصل. شوف الفولدر في الدرايف.</div>';
     else if (on) st = '<div class="dv-st">لسه مفيش رفع متأكد منه.</div>';
-    if (on && c.pending && !busy) st += '<div class="dv-st warn">فيه نسخة مستنية تترفع' + (c.lastErr === 'offline' ? ' (مفيش نت)' : '') + '.</div>';
+    if (on && c.pending && !busy) st += '<div class="dv-st warn">فيه نسخة مستنية تترفع' + (c.lastErr === 'offline' ? ' (مفيش نت)' : '') + '.</div>' + (c.lastErr && c.lastErr !== 'offline' ? '<div class="dv-st bad"><b>سبب التأخير:</b> ' + esc(whyAr(c.lastErr)) + '</div>' : '');
     const form = on ? '' : '<p class="dv-help">رابط السكربت متحط جاهز. اكتب الكلمة السرية (نفس اللي حطيتها في سطر SECRET في السكربت) واضغط حفظ.</p><label class="stack-label" for="dvUrl">رابط السكربت<input id="dvUrl" type="url" dir="ltr" inputmode="url" value="' + esc(c.url || DEFAULT_URL) + '" autocomplete="off"></label><label class="stack-label" for="dvSec">الكلمة السرية<input id="dvSec" type="password" dir="ltr" autocomplete="off" autofocus></label><div class="lk-actions"><button class="primary-btn" id="dvSave">حفظ</button></div>';
     const acts = on ? '<div class="lk-actions"><button class="primary-btn" id="dvNow"' + (busy ? ' disabled' : '') + '>ارفع دلوقتي</button><button class="secondary-btn" id="dvPing">اختبار الاتصال</button><button class="secondary-btn" id="dvOff">فصل الدرايف</button></div><label class="dv-auto"><input type="checkbox" id="dvAuto"' + (c.auto === false ? '' : ' checked') + '> رفع تلقائي بعد إنهاء كل اجتماع، ولما أفتح التطبيق لو آخر رفع أقدم من 7 أيام</label>' : '';
     card.innerHTML = '<div class="card-head"><div class="dv-ic">' + ICON + '</div><div><h3>نسخة على جوجل درايف</h3><p class="muted small">النسخة كاملة بالصور وكل البيانات، وبتتأكد من الحجم والبصمة الرقمية قبل ما تقول وصلت. الرفع بيتم والتطبيق مفتوح وفيه نت.</p></div></div>' + st + form + acts +
@@ -110,7 +128,7 @@
     const g = i => $(i);
     if (g('dvSave')) g('dvSave').onclick = () => { const u = g('dvUrl').value.trim() || DEFAULT_URL, s = g('dvSec').value.trim(); if (!okUrl(u)) { toast('الرابط لازم يبدأ بـ https://script.google.com/'); return; } if (s.length < 4) { toast('الكلمة السرية قصيرة'); return; } const x = cfg(); x.url = u; x.secret = s; x.auto = true; put(x); toast('اتحفظ. دوس "اختبار الاتصال".'); render(); };
     if (g('dvNow')) g('dvNow').onclick = async () => { const r = await upload('manual'); say(r, 'manual'); };
-    if (g('dvPing')) g('dvPing').onclick = async () => { toast('بجرّب الاتصال...'); const r = await ping(); toast(r.ok ? 'الاتصال شغال. الفولدر: ' + (r.folder || '') : r.why === 'unreadable' ? 'مقدرتش أقرا رد السكربت. الرفع هيشتغل بس مش هقدر أأكد الوصول.' : r.why === 'offline' ? 'مفيش نت.' : 'السكربت رفض. اتأكد من الكلمة السرية والنشر.'); };
+    if (g('dvPing')) g('dvPing').onclick = async () => { toast('بجرّب الاتصال...'); const r = await ping(); toast(r.ok ? 'الاتصال شغال. الفولدر: ' + (r.folder || '') : whyAr(r.why)); const x = cfg(); if (!r.ok) { x.lastErr = r.why || 'error'; put(x); render(); } };
     if (g('dvOff')) g('dvOff').onclick = async () => { const ok = root.askDialog ? await root.askDialog({ title: 'فصل الدرايف', message: 'هيتمسح الرابط والكلمة السرية من الموبايل ده. النسخ اللي على الدرايف مش هتتأثر.', okText: 'فصل', cancelText: 'إلغاء', danger: true }) : true; if (ok) { localStorage.removeItem(KEY); render(); } };
     if (g('dvAuto')) g('dvAuto').onchange = e => { const x = cfg(); x.auto = e.target.checked; put(x); toast('اتحفظ'); };
     g('dvShare').onclick = async () => { const r = await share(); if (r.ok) toast(r.how === 'share' ? 'تمت المشاركة' : 'اتنزّلت النسخة كملف'); render(); };
