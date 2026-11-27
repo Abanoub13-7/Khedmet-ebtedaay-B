@@ -6,7 +6,7 @@
  * - لو المتصفح منع قراءة الرد، الحالة بتبقى "اتبعتت ومش متأكد" ومبنقولش "وصلت". */
 (function (root) {
   'use strict';
-  const DEFAULT_URL = '', KEY = 'ktb-drive-v1', DAY = 86400000, CHUNK = 900000, STALE_DAYS = 7, $ = id => document.getElementById(id);
+  const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbysUEhEFoed09GD5TWktZMsMmDPobR0CzLq-ASDf9Bq1eVLR9CcqlPp-Ub_dVnHE96F/exec', KEY = 'ktb-drive-v1', DAY = 86400000, CHUNK = 900000, STALE_DAYS = 7, $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const toast = m => { try { root.toast && root.toast(m); } catch (_) { } };
   function cfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { } return c; }
@@ -67,8 +67,14 @@
   async function auto(reason) {
     if (!configured()) return null; const c = cfg(); if (c.auto === false) return null;
     const hasData = root.KTData && root.KTData.state && ((root.KTData.state.students || []).length || (root.KTData.state.meetings || []).length); if (!hasData) return null;
-    const r = await upload(reason); if (r.status !== 'skipped') say(r, reason); return r;
+    const r = await upload(reason); if (r.status !== 'skipped') say(r, reason);
+    if (r.status === 'failed' && !r.queued) scheduleRetry();
+    else if (r.status === 'verified') retries = 0;
+    return r;
   }
+  /* لو الرفع فشل والنت موجود (خطأ شبكة مؤقت): نعيد المحاولة كل دقيقتين، حتى 5 مرات، والتطبيق مفتوح */
+  let retries = 0, retryT = null;
+  function scheduleRetry() { if (retryT || retries >= 5) return; retries++; retryT = setTimeout(() => { retryT = null; const c = cfg(); if (configured() && c.pending && navigator.onLine !== false) auto('retry'); }, 120000); }
   function dueOnOpen(now) { const c = cfg(); if (!configured() || c.auto === false) return false; now = now || Date.now(); if (c.lastTry && now - c.lastTry < 30 * 60000 && !c.pending) return false; if (c.lastTry && now - c.lastTry < 5 * 60000) return false; const last = c.last && c.last.verified ? Date.parse(c.last.at) : 0; return !last || now - last >= STALE_DAYS * DAY; }
 
   async function ping() {
@@ -97,7 +103,7 @@
     else if (c.lastUnconfirmed) st = '<div class="dv-st warn">آخر رفع اتبعت بس مقدرتش أتأكد إنه وصل. شوف الفولدر في الدرايف.</div>';
     else if (on) st = '<div class="dv-st">لسه مفيش رفع متأكد منه.</div>';
     if (on && c.pending && !busy) st += '<div class="dv-st warn">فيه نسخة مستنية تترفع' + (c.lastErr === 'offline' ? ' (مفيش نت)' : '') + '.</div>';
-    const form = on ? '' : '<p class="dv-help">الصق رابط السكربت بتاعك (من نشر Apps Script) واكتب الكلمة السرية (نفس اللي حطيتها في سطر SECRET في السكربت) واضغط حفظ.</p><label class="stack-label" for="dvUrl">رابط السكربت<input id="dvUrl" type="url" dir="ltr" inputmode="url" value="' + esc(c.url || DEFAULT_URL) + '" autocomplete="off"></label><label class="stack-label" for="dvSec">الكلمة السرية<input id="dvSec" type="password" dir="ltr" autocomplete="off" autofocus></label><div class="lk-actions"><button class="primary-btn" id="dvSave">حفظ</button></div>';
+    const form = on ? '' : '<p class="dv-help">رابط السكربت متحط جاهز. اكتب الكلمة السرية (نفس اللي حطيتها في سطر SECRET في السكربت) واضغط حفظ.</p><label class="stack-label" for="dvUrl">رابط السكربت<input id="dvUrl" type="url" dir="ltr" inputmode="url" value="' + esc(c.url || DEFAULT_URL) + '" autocomplete="off"></label><label class="stack-label" for="dvSec">الكلمة السرية<input id="dvSec" type="password" dir="ltr" autocomplete="off" autofocus></label><div class="lk-actions"><button class="primary-btn" id="dvSave">حفظ</button></div>';
     const acts = on ? '<div class="lk-actions"><button class="primary-btn" id="dvNow"' + (busy ? ' disabled' : '') + '>ارفع دلوقتي</button><button class="secondary-btn" id="dvPing">اختبار الاتصال</button><button class="secondary-btn" id="dvOff">فصل الدرايف</button></div><label class="dv-auto"><input type="checkbox" id="dvAuto"' + (c.auto === false ? '' : ' checked') + '> رفع تلقائي بعد إنهاء كل اجتماع، ولما أفتح التطبيق لو آخر رفع أقدم من 7 أيام</label>' : '';
     card.innerHTML = '<div class="card-head"><div class="dv-ic">' + ICON + '</div><div><h3>نسخة على جوجل درايف</h3><p class="muted small">النسخة كاملة بالصور وكل البيانات، وبتتأكد من الحجم والبصمة الرقمية قبل ما تقول وصلت. الرفع بيتم والتطبيق مفتوح وفيه نت.</p></div></div>' + st + form + acts +
       '<div class="lk-actions"><button class="secondary-btn" id="dvShare">مشاركة النسخة (واتساب / درايف / أي تطبيق)</button></div><p class="muted small dv-note">الرابط والكلمة السرية محفوظين على الموبايل ده بس، ومش بيتحطوا في النسخة الاحتياطية.</p>';
@@ -117,6 +123,7 @@
   }
   hookMeeting(); window.addEventListener('kt:ready', hookMeeting);
   window.addEventListener('kt:ready', () => { render(); setTimeout(() => { if (dueOnOpen()) auto('open'); }, 7000); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; const c = cfg(); if (configured() && c.pending && c.auto !== false && navigator.onLine !== false) setTimeout(() => auto('resume'), 2500); });
   window.addEventListener('online', () => { const c = cfg(); if (configured() && c.pending && c.auto !== false) setTimeout(() => auto('online'), 3000); });
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-view="settings"]')) setTimeout(render, 90); });
 
