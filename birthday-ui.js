@@ -67,6 +67,7 @@
     let title, sub, names = '';
     if (n) { title = n === 1 ? 'عيد ميلاد سعيد!' : 'أعياد ميلاد سعيدة!'; sub = n === 1 ? 'النهاردة عيد ميلاد خادم من مخدومينا، ابعتله تهنئة.' : `النهاردة ${n} من مخدومينا عيد ميلادهم، ابعتلهم تهنئة.`; names = `<div class="bd-today-names">${sm.today.slice(0, 6).map(i => `<span><em>${esc(String(i.student.name).trim().slice(0, 1))}</em>${esc(String(i.student.name).trim().split(/\s+/).slice(0, 2).join(' '))}</span>`).join('')}${n > 6 ? `<span>+${n - 6}</span>` : ''}</div>`; }
     else if (nxt) { const d = dayDiff(nxt.occurrence, t); title = 'أعياد الميلاد'; sub = `أقرب عيد ميلاد: <b>${esc(nxt.student.name)}</b> ${d === 1 ? 'بكرة' : 'بعد ' + d + ' يوم'}.`; }
+    else if (!(S().students || []).some(s => s && s.active !== false)) { title = 'أعياد الميلاد'; sub = 'مفيش داتا لسه: ضيف المخدومين وتواريخ ميلادهم.'; }
     else { title = 'أعياد الميلاد'; sub = 'مفيش أعياد ميلاد خلال الأسبوع الجاي.'; }
     return `<section class="bd-hero ${n ? '' : 'is-quiet'}" aria-label="أعياد الميلاد"><div class="bd-confetti" aria-hidden="true">${conf}</div><span class="bd-balloon b1" aria-hidden="true"></span><span class="bd-balloon b2" aria-hidden="true"></span><span class="bd-balloon b3" aria-hidden="true"></span><span class="bd-eyebrow">صفحة أعياد الميلاد</span><div class="bd-cake">${cake}</div><h2>${title}</h2><p class="bd-sub">${sub}</p>${names}</section>`;
   }
@@ -105,7 +106,7 @@
         <p class="muted small" style="margin:0 0 8px">حدّد مخدومًا أو أكثر ثم جهّز رسائل التهنئة. لكل مخدوم محادثة منفصلة.</p>
         <div class="out-bulk"><button type="button" class="soft-btn" id="bdSelAll">تحديد الكل (المعروض)</button><button type="button" class="soft-btn" id="bdSelNone2">تحديد من لم يُتواصل معهم</button><button type="button" class="soft-btn" id="bdSelClear">إلغاء التحديد</button></div>
         <div class="results-line" aria-live="polite">المعروض: ${res.length} · المحدد: ${selItems.length}</div>
-        <div id="bdList" class="bd-list">${groups.length ? groups.map(g => `<div class="bd-day ${g.date === t ? 'is-today' : ''}"><h4><span class="bd-dnum">${+g.date.slice(8, 10)}</span>${esc(B().dayMonthAr(g.date))} — ${esc(B().weekdayAr(g.date))}${g.date === t ? ' <span class="chip">النهاردة</span>' : ''} <small>(${g.items.length})</small></h4>${g.items.map(rowHtml).join('')}</div>`).join('') : '<div class="empty-hint">لا توجد أعياد ميلاد في هذه الفترة وفق التصفية الحالية.</div>'}</div>
+        <div id="bdList" class="bd-list">${groups.length ? groups.map(g => `<div class="bd-day ${g.date === t ? 'is-today' : ''}"><h4><span class="bd-dnum">${+g.date.slice(8, 10)}</span>${esc(B().dayMonthAr(g.date))} — ${esc(B().weekdayAr(g.date))}${g.date === t ? ' <span class="chip">النهاردة</span>' : ''} <small>(${g.items.length})</small></h4>${g.items.map(rowHtml).join('')}</div>`).join('') : ((S().students || []).some(s => s && s.active !== false) ? '<div class="empty-hint">لا توجد أعياد ميلاد في هذه الفترة وفق التصفية الحالية.</div>' : '<div class="empty-hint">مفيش داتا لسه: ضيف المخدومين وتواريخ ميلادهم.</div>')}</div>
       </section>
       <section class="panel">
         <div class="section-heading"><div><h3>الرسالة</h3><p>اختر قالبًا أو عدّل النص؛ <b dir="ltr">{اسم_المخدوم}</b> يُستبدل باسم كل مخدوم.</p></div></div>
@@ -310,7 +311,7 @@
 
   const MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   function repBody(rep) {
-    if (!rep.rows.length) return `<div class="panel empty-hint">لا توجد أعياد ميلاد في هذه الفترة بالفلاتر الحالية.</div>`;
+    if (!rep.rows.length) return `<div class="panel empty-hint">${(S().students || []).some(s => s && s.active !== false) ? 'لا توجد أعياد ميلاد في هذه الفترة بالفلاتر الحالية.' : 'مفيش داتا لسه: ضيف المخدومين وتواريخ ميلادهم.'}</div>`;
     const rows = rep.rows, n = rows.length, cnt = k => rows.filter(r => r.contact === k).length;
     const done = cnt('confirmed'), opened = cnt('opened'), none = cnt('none'), pctDone = Math.round(done / n * 100);
     const next = rows.filter(r => r.daysUntil >= 0).sort((x, y) => x.daysUntil - y.daysUntil)[0];

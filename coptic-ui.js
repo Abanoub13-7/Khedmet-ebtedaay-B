@@ -57,7 +57,7 @@
       const row = Math.floor((lead + d - 1) / 7); cells += `<button type="button" style="--r:${row}" class="co-d${inf.fasts.length ? ' fs' : ''}${inf.feasts.length ? ' fe' : ''}${inf.feasts.some(o => o.kind === 'church') ? ' chd' : ''}${inf.feasts.some(o => o.kind === 'angel') ? ' agd' : ''}${s === t ? ' today' : ''}${s === view.sel ? ' sel' : ''}${meets.has(s) ? ' mt' : ''}" data-d="${s}" aria-label="${esc(T.gregText(s, true) + ' ' + T.copticText(s, false))}"><b>${A(d)}</b><small>${A(T.toCoptic(s).day)}</small><span>${dots}</span></button>`;
     }
     const sel = view.sel, si = T.dayInfo(sel, customs()), sm = S().meetings.filter(m => m && m.date === sel);
-    const dayList = si.feasts.concat(si.fasts, si.custom).map(o => `<li class="${clsOf(o)}"><b>${esc(o.name)}</b>${o.type === 'fast' && o.total && o.kind === 'season' ? `<small>يوم ${A(T.dayNumber(o, sel))} من ${A(o.total)}</small>` : ''}${o.note ? `<small>${esc(o.note)}</small>` : ''}${sentTag(o.id)}${o.type !== 'fast' || o.kind === 'season' || o.kind === 'day' ? `<button type="button" class="co-greet" data-gm="${esc(o.id)}">رسالة للجروب</button>` : ''}</li>`).join('') + (si.weekly && !si.fasts.length ? '<li class="wk"><b>صيام ' + (T.weekday(sel) === 3 ? 'الأربعاء' : 'الجمعة') + '</b></li>' : '');
+    const dayList = si.feasts.concat(si.fasts, si.custom).map(o => `<li class="${clsOf(o)}"><b>${esc(o.name)}</b>${o.type === 'fast' && o.total && o.kind === 'season' ? `<small>يوم ${A(T.dayNumber(o, sel))} من ${A(o.total)}</small>` : ''}${o.note ? `<small>${esc(o.note)}</small>` : ''}${sentTag(o.id)}${o.type !== 'fast' || (o.kind === 'season' && o.start === si.date) ? `<button type="button" class="co-greet" data-gm="${esc(o.id)}">رسالة للجروب</button>` : ''}</li>`).join('') + (si.weekly && !si.fasts.length ? '<li class="wk"><b>صيام ' + (T.weekday(sel) === 3 ? 'الأربعاء' : 'الجمعة') + '</b></li>' : '');
     const sa = showSaints() ? T.saintsFor(sel) : { count: 0 }, saintLi = sa.count ? `<li class="saint${sa.patron ? ' pat' : ''}"><small class="co-tg">تذكار${sa.count > 1 ? ' (' + A(sa.count) + ')' : ''}</small><b>${sa.names.map(esc).join('، ')}</b>${sentTag('saint:' + sel)}<button type="button" class="co-greet" data-gm="saint:${sel}">رسالة للجروب</button></li>` : '';
     const up = T.between(t, T.addDays(t, 60), customs()).filter(o => o.type !== 'fast' || o.kind !== 'day' || true).slice(0, 14);
     $('coBody').innerHTML = `<div class="co-top"><button type="button" class="close-btn" id="coClose" aria-label="إغلاق"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button><div class="co-ttl">${CROSS}<h2>التقويم القبطي</h2><small>${esc(T.copticText(t, true))}</small></div></div><div class="co-band" aria-hidden="true"></div>
@@ -102,15 +102,15 @@
     return T.between(d, d, customs()).find(x => x.id === id) || null;
   }
   function groupDefault(o) {
-    const nm = o.name, H = 'أولياء الأمور الكرام';
-    if (o.type === 'saint') return `${H}، النهارده تذكار «${o.names.slice(0, 3).join('، ')}» في الكنيسة.${o.patron ? '\nوالأنبا إبرام شفيع كنيستنا، نطلب صلواته لنا ولأولادنا.' : '\nنطلب شفاعته لنا ولأولادنا.'}\nنعلّم أولادنا من حياته ونحبه أكتر، وربنا يبارك أسبوعكم يا أولياء الأمور.`;
-    if (o.type === 'custom') return `يا أولياء الأمور، تذكير بـ«${nm}».${o.note ? '\n' + o.note : ''}\nنفرح بوجود أولادكم وحضراتكم، وربنا يبارككم.`;
-    if (o.type === 'fast') return o.kind === 'day' ? `يا أولياء الأمور، «${nm}» في الكنيسة.\nربنا يقبل صومكم وصلواتكم ويقوّي أولادكم.` : `يا أولياء الأمور، صوم مبارك! بداية «${nm}».\nربنا يقوّيكم ويقبل صومكم وصلواتكم.\nوخلّوا الصوم فرصة نقرّب فيها أولادنا أكتر من ربنا.`;
-    if (o.kind === 'church') return `${H}، كل سنة وكنيستنا بخير بمناسبة «${nm}».\nشفيعنا الأنبا إبرام يصلّي عنا، وربنا يبارك خدمتنا وكل طفل من أولادنا.\nده عيد كنيستنا، ومستنيين نفرح فيه كلنا مع بعض.`;
-    if (o.kind === 'month') return `${nm} مبارك يا أولياء الأمور!\nشهر التسبحة والاستعداد لعيد الميلاد، وربنا يعطينا نفرح فيه كلنا.\nيارب نشوف أولادكم وحضراتكم في الكنيسة والتسبحة.`;
-    if (o.kind === 'angel') return `${H}، كل سنة وانتم طيبين بمناسبة «${nm}».\nشفاعته تحرسنا وتحفظ أولادنا.\nربنا يبارك بيوتكم وأولادكم.`;
-    if (/القيامة المجيد/.test(nm)) return 'المسيح قام! بالحقيقة قام.\nكل سنة وانتم طيبين يا أولياء الأمور، وربنا يفرّح قلوبكم بقيامته المجيدة.\nوتكون القيامة فرح جديد في بيوتكم وفي حياة أولادنا.';
-    return `${H}، كل سنة وانتم طيبين بمناسبة «${nm}».\nربنا يبارك بيوتكم ويفرّح قلوبكم ويحفظ أولادنا.\nنصلّي لأولادكم وبنطلب صلواتكم لخدمتنا.\nمستنيين أولادنا في الكنيسة ونفرح مع بعض.`;
+    const nm = o.name;
+    if (o.type === 'saint') return `النهارده تذكار «${o.names.slice(0, 3).join('، ')}» في الكنيسة.${o.patron ? '\nوالأنبا إبرام شفيع كنيستنا، نطلب صلواته لنا ولأولادنا.' : '\nنطلب شفاعته لنا ولأولادنا.'}\nنعلّم أولادنا من حياته ونحبه أكتر، وربنا يبارك أسبوعكم.`;
+    if (o.type === 'custom') return `تذكير بـ«${nm}».${o.note ? '\n' + o.note : ''}\nنفرح بوجود أولادنا وحضراتكم، وربنا يبارككم.`;
+    if (o.type === 'fast') return o.kind === 'day' ? `«${nm}» في الكنيسة.\nربنا يقبل صومكم وصلواتكم ويقوّي أولادنا.` : `صوم مبارك! بداية «${nm}».\nربنا يقوّيكم ويقبل صومكم وصلواتكم.\nوخلّوا الصوم فرصة نقرّب فيها أولادنا أكتر من ربنا.`;
+    if (o.kind === 'church') return `كل سنة وكنيستنا بخير بمناسبة «${nm}».\nشفيعنا الأنبا إبرام يصلّي عنا، وربنا يبارك خدمتنا وكل طفل من أولادنا.\nده عيد كنيستنا، ومستنيين نفرح فيه كلنا مع بعض.`;
+    if (o.kind === 'month') return `${nm} مبارك!\nشهر التسبحة والاستعداد لعيد الميلاد، وربنا يعطينا نفرح فيه كلنا.\nيارب نشوف أولادنا وحضراتكم في الكنيسة والتسبحة.`;
+    if (o.kind === 'angel') return `كل سنة وانتم طيبين بمناسبة «${nm}».\nشفاعته تحرسنا وتحفظ أولادنا.\nربنا يبارك بيوتكم وأولادكم.`;
+    if (/القيامة المجيد/.test(nm)) return 'المسيح قام! بالحقيقة قام.\nكل سنة وانتم طيبين، وربنا يفرّح قلوبكم بقيامته المجيدة.\nوتكون القيامة فرح جديد في بيوتكم وفي حياة أولادنا.';
+    return `كل سنة وانتم طيبين بمناسبة «${nm}».\nربنا يبارك بيوتكم ويفرّح قلوبكم ويحفظ أولادنا.\nنصلّي لأولادكم وبنطلب صلواتكم لخدمتنا.\nمستنيين أولادنا في الكنيسة ونفرح مع بعض.`;
   }
   const waUrl = text => 'https://wa.me/?text=' + encodeURIComponent(text);
   async function copyText(text) {
