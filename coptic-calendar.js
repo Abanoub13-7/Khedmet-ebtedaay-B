@@ -108,7 +108,7 @@
   /* تذكارات القديسين من saints-data.js (بالتاريخ القبطي المعتمد eff). الأنبا إبرام يتقدّم دايمًا. */
   /* رئيس الملائكة ميخائيل: تذكار يوم ١٢ في الشهور اللي اتأكدت في السنكسار (copticchurch.net): بابه وهاتور وكيهك وطوبة وأمشير وبرمهات وبؤونة وأبيب ومسرى. توت وبرمودة وبشنس مش مؤكدين في المصدر فمش مضافين. ١٢ هاتور عيد كبير (مدرج في الأعياد). */
   const MICHAEL_MONTHS = [2, 4, 5, 6, 7, 10, 11, 12], MICHAEL = 'رئيس الملائكة ميخائيل';
-  const PATRON = /^إبرام أسقف الفيوم/;
+  const PATRON = /^(?:(?:القديس|الأنبا)\s+)?إبرام أسقف الفيوم/;
   function saintsFor(s) {
     const D = root.KTSaintsData; if (!D || !D.days) return { names: [], patron: false, count: 0 };
     const c = eff(s), list = (D.days[c.month + '-' + c.day] || []).slice(); const pi = list.findIndex(n => PATRON.test(n));
