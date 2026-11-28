@@ -415,8 +415,12 @@ async function trySave(){
 /* ===== بدء التشغيل ===== */
 function bootStatus(kind,msg){
   const o=$('bootOverlay');if(!o)return;
-  if(kind==='ready'){o.hidden=true;document.body.classList.remove('booting');return;}
+  if(kind==='ready'){
+    if(window.KTIntro)return window.KTIntro.ready();
+    o.hidden=true;document.body.classList.remove('booting');return;
+  }
   o.hidden=false;document.body.classList.add('booting');
+  if(kind==='error'&&window.KTIntro)return window.KTIntro.fail(msg);
   $('bootMsg').textContent=msg||'';
   $('bootSpinner').hidden=kind==='error';
   $('bootActions').hidden=kind!=='error';

@@ -5,7 +5,7 @@
    - لا يخزّن أي بيانات للمستخدم: البيانات كلها في IndexedDB (قاعدة khedmet-ebtedaay-b-db) ولا يلمسها هذا الملف.
    - لا يعترض ملفات data/ ولا أي موقع خارجي.
    - عند إضافة/حذف ملف في SHELL أو تعديل أي ملف: غيّر VERSION لتحديث الكاش. */
-const VERSION = 'b1-1.0.6';
+const VERSION = 'b1-1.0.7';
 const CACHE = 'khedmet-ebtedaay-b-shell-' + VERSION;
 const SHELL = [
   './', './index.html', './style.css', './redesign.css', './meetings.css', './identity.css', './students.css', './meetings-pro.css', './meetings-pro.js', './birthday-pro.css', './outreach-pro.css', './contest.css', './contest-service.js', './contest-ui.js', './contest-cert.js', './app-lock.js', './drive-backup.js', './drive-backup.css', './app-lock.css', './backup-reminder.js', './weekly-dashboard.js', './followup.js', './followup.css', './saints-data.js', './coptic-calendar.js', './coptic-ui.js', './coptic.css', './birthday-pro.js', './motion.js',

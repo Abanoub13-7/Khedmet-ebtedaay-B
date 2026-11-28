@@ -14,7 +14,7 @@
   const ITER = 200000, MIN = 4, MAX = 8, RESET_WAIT_MIN = 10;
   const AUTO = { now: ['كل مرة أفتح فيها التطبيق', 0], m2: ['بعد دقيقتين خارج التطبيق', 2], m10: ['بعد 10 دقايق خارج التطبيق', 10] };
   const enc = new TextEncoder(), $ = id => document.getElementById(id);
-  let hiddenAt = 0, overlay = null, entered = '', mode = 'pin', busy = false;
+  let hiddenAt = 0, overlay = null, entered = '', mode = 'pin', busy = false, unlockedAt = 0;
 
   const b64 = u => { let s = ''; u.forEach(x => { s += String.fromCharCode(x); }); return btoa(s); };
   const unb64 = t => { const s = atob(t), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
@@ -113,8 +113,13 @@
   /* ---------- شاشة القفل ---------- */
   function build() {
     if (overlay) return overlay;
-    overlay = document.createElement('div'); overlay.id = 'ktLock'; overlay.className = 'ktl'; overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', 'قفل التطبيق');
-    document.body.appendChild(overlay); overlay.addEventListener('click', onClick); return overlay;
+    overlay = document.getElementById('ktLock');
+    if (!overlay) {
+      overlay = document.createElement('div'); overlay.id = 'ktLock'; overlay.className = 'ktl'; overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', 'قفل التطبيق');
+      document.body.appendChild(overlay);
+    }
+    if (!overlay.__wired) { overlay.addEventListener('click', onClick); overlay.__wired = 1; }
+    return overlay;
   }
   function dots(len, n) { let h = ''; for (let i = 0; i < len; i++) h += '<i class="' + (i < n ? 'on' : '') + '"></i>'; return h; }
   function pad() { return ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map(k => k === '' ? '<span></span>' : k === 'del' ? '<button type="button" class="ktl-k del" data-k="del" aria-label="مسح رقم">&#9003;</button>' : '<button type="button" class="ktl-k" data-k="' + k + '">' + k + '</button>').join(''); }
@@ -143,7 +148,7 @@
     const m = Math.floor(left / 60000), s = Math.floor(left % 60000 / 1000);
     el.innerHTML = '<p>الانتظار شغال: فاضل <b dir="ltr">' + m + ':' + String(s).padStart(2, '0') + '</b></p><button type="button" class="ktl-link" data-k="cancelwait">إلغاء الانتظار</button>'; setTimeout(tickWait, 1000);
   }
-  function unlocked() { try { sessionStorage.setItem(SS, String(Date.now())); } catch (_) { } document.documentElement.classList.remove('ktb-locked'); if (overlay) { overlay.hidden = true; overlay.innerHTML = ''; } entered = ''; }
+  function unlocked() { try { sessionStorage.setItem(SS, String(Date.now())); } catch (_) { } document.documentElement.classList.remove('ktb-locked'); if (overlay) { overlay.hidden = true; overlay.innerHTML = ''; } entered = ''; unlockedAt = Date.now(); hiddenAt = 0; }
   async function onClick(e) {
     const b = e.target.closest('[data-k]'); if (!b || busy) return; const k = b.dataset.k;
     if (k === 'bio') return tryBio(false);
@@ -167,14 +172,15 @@
   function lock(msg) { if (!isEnabled()) return; bioTried = false; try { sessionStorage.removeItem(SS); } catch (_) { } document.documentElement.classList.add('ktb-locked'); showPin(msg); }
   /* لوحة المفاتيح الفعلية (كمبيوتر) */
   document.addEventListener('keydown', e => {
-    if (!overlay || overlay.hidden || mode !== 'pin' || busy) return; const t = e.target; if (t && /input|textarea/i.test(t.tagName)) return;
+    if (!overlay || !isEnabled() || overlay.hidden || mode !== 'pin' || busy) return; const t = e.target; if (t && /input|textarea/i.test(t.tagName)) return;
     if (/^\d$/.test(e.key)) { const b = overlay.querySelector('[data-k="' + e.key + '"]'); b && b.click(); } else if (e.key === 'Backspace') { const b = overlay.querySelector('[data-k="del"]'); b && b.click(); }
   });
   document.addEventListener('visibilitychange', () => {
     if (!isEnabled()) return;
     if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
     const mins = (AUTO[getAuto()] || AUTO.m2)[1];
-    if (hiddenAt && Date.now() - hiddenAt >= mins * 60000 && (!overlay || overlay.hidden)) lock();
+    const grace = Date.now() - unlockedAt < 4000;
+    if (!grace && hiddenAt && Date.now() - hiddenAt >= mins * 60000 && (!overlay || overlay.hidden)) lock();
     hiddenAt = 0;
   });
 
@@ -212,13 +218,14 @@
   }
 
   function init() {
+    build();
     renderCard();
     if (isEnabled()) {
       let fresh = false; try { fresh = !!sessionStorage.getItem(SS); } catch (_) { }
       const mins = (AUTO[getAuto()] || AUTO.m2)[1];
       if (fresh && mins > 0) { try { fresh = Date.now() - Number(sessionStorage.getItem(SS)) < 24 * 3600e3; } catch (_) { fresh = false; } } else fresh = false;
-      if (fresh) document.documentElement.classList.remove('ktb-locked'); else lock();
-    }
+      if (fresh) { document.documentElement.classList.remove('ktb-locked'); overlay.hidden = true; } else lock();
+    } else if (overlay) overlay.hidden = true;
   }
   root.KTAppLock = { renderCard, bioSupported, bioEnable, bioDisable, bioUnlock, bioOn, isEnabled, setup, verify, changePin, newRecovery, disable, recover, startReset, resetLeftMs, finishReset, cancelReset, lock, pinError, renderCard, getAuto, setAuto, RESET_WAIT_MIN, _rec: rec };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
